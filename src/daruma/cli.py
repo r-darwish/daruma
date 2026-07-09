@@ -5,6 +5,11 @@ import tempfile
 import subprocess
 import re
 import shutil
+from rich.console import Console
+from rich.table import Table
+from rich.markdown import Markdown
+from rich.theme import Theme
+from rich import box
 from daruma.db import DarumaDB
 from daruma.resolver import resolve_context
 
@@ -154,19 +159,45 @@ def list_lessons(dir, tag, show_all):
         click.echo("No matching lessons found.")
         return
 
-    click.echo(f"\n--- {header} ---")
+    # Ensure Console has enough width to avoid aggressive wrapping/truncation in small or headless terminals
+    width = max(shutil.get_terminal_size().columns, 150)
+    console = Console(width=width)
+    table = Table(
+        title=f"\n[bold magenta]✨ {header} ✨[/bold magenta]\n",
+        box=box.ROUNDED,
+        header_style="bold cyan",
+        title_justify="left",
+    )
+    table.add_column("ID", justify="right", style="green", no_wrap=True)
+    table.add_column("Scope", style="blue", no_wrap=True)
+    table.add_column("Title", style="white")
+    table.add_column("Tech", style="magenta", no_wrap=True)
+    table.add_column("Tags", style="yellow")
+    table.add_column("Views", justify="right", style="cyan", no_wrap=True)
+    table.add_column("Upvotes", justify="right", style="green", no_wrap=True)
+
     for l in lessons:
         scope = format_scope(l)
-        tech_tag = f" [{l['tech']}]" if l["tech"] else ""
-        tags_str = f" ({l['tags']})" if l["tags"] else ""
-        click.echo(f"ID {l['id']:>3} | Scope: {scope:<25} | Title: {l['title']}{tech_tag}{tags_str}")
-    click.echo("")
+        tech_val = l["tech"] or ""
+        tags_val = l["tags"] or ""
+        table.add_row(
+            str(l["id"]),
+            scope,
+            l["title"],
+            tech_val,
+            tags_val,
+            str(l["read"]),
+            str(l["upvoted"])
+        )
+
+    console.print(table)
+    console.print()
 
 
 @cli.command()
 @click.argument("lesson_id", type=int)
 def view(lesson_id):
-    """View the full text of a specific lesson, utilizing glow if available."""
+    """View the full text of a specific lesson, utilizing rich markdown."""
     lesson = db.get_full_lesson(lesson_id)
     if not lesson:
         click.echo(f"Error: Lesson with ID {lesson_id} not found.", err=True)
@@ -174,18 +205,8 @@ def view(lesson_id):
         
     scope = format_scope(lesson)
     
-    # Construct clean Markdown with standard YAML Frontmatter AND visible blockquote metadata
+    # Construct clean Markdown. Exclude raw YAML Frontmatter to prevent raw text squishing at top.
     markdown_out = (
-        f"---\n"
-        f"id: {lesson['id']}\n"
-        f"title: \"{lesson['title']}\"\n"
-        f"scope: {scope}\n"
-        f"repo: {lesson['repo']}\n"
-        f"component: {lesson['component']}\n"
-        f"tech: {lesson['tech'] or 'none'}\n"
-        f"tags: {lesson['tags'] or 'none'}\n"
-        f"created: {lesson['created_at']}\n"
-        f"---\n\n"
         f"# {lesson['title']}\n\n"
         f"> **Lesson Metadata**\n"
         f"> - **ID**: `{lesson['id']}`\n"
@@ -194,21 +215,39 @@ def view(lesson_id):
         f"> - **Component**: `{lesson['component']}`\n"
         f"> - **Tech**: `{lesson['tech'] or 'none'}`\n"
         f"> - **Tags**: `{lesson['tags'] or 'none'}`\n"
-        f"> - **Created**: {lesson['created_at']}\n\n"
+        f"> - **Created**: {lesson['created'] or lesson['created_at']}\n"
+        f"> - **Times Read**: `{lesson['read']}`\n"
+        f"> - **AI Upvotes**: `{lesson['upvoted']}`\n\n"
         f"{lesson['content']}\n"
     )
     
-    # Render with glow if installed
-    glow_path = shutil.which("glow")
-    if glow_path:
-        try:
-            subprocess.run([glow_path, "-p", "-"], input=markdown_out, text=True, check=True)
-            return
-        except Exception:
-            pass
-            
-    # Fallback to standard echo
-    click.echo(markdown_out)
+    # Configure less to interpret ANSI escape sequences (colors)
+    if "LESS" not in os.environ:
+        os.environ["LESS"] = "-R"
+    elif "R" not in os.environ["LESS"].upper():
+        os.environ["LESS"] += " -R"
+
+    # Native premium markdown pager using rich
+    # Define an ultra-premium theme matching Glow's high-contrast "Glamour" stylesheet
+    markdown_theme = Theme({
+        "markdown.h1": "bold #FF5F97",
+        "markdown.h2": "bold #F1FA8C",
+        "markdown.h3": "bold #88C0D0",
+        "markdown.h4": "bold #A3BE8C",
+        "markdown.item": "#E5E9F0",
+        "markdown.item.bullet": "bold #FF5F97",
+        "markdown.block_quote": "italic #81A1C1",
+        "markdown.link": "underline #88C0D0",
+        "markdown.strong": "bold #E5E9F0",
+        "markdown.emph": "italic #E5E9F0",
+        "markdown.hr": "#4C566A",
+        "markdown.code": "bold #88C0D0 on #2E3440",
+    })
+
+    # Force 24-bit direct color system with our custom theme to ensure maximum visual vibrancy
+    console = Console(theme=markdown_theme, force_terminal=True, color_system="truecolor")
+    with console.pager(styles=True):
+        console.print(Markdown(markdown_out, code_theme="dracula"))
 
 
 @cli.command()

@@ -75,6 +75,18 @@ def read_lesson(lesson_id: int) -> dict:
     return lesson
 
 @mcp.tool()
+def upvote_lesson(lesson_id: int) -> str:
+    """
+    Upvotes a specific lesson by its unique ID.
+    Call this tool when you read a lesson and conclude that the information
+    within the lesson is indeed relevant/useful to your current activity or plan.
+    """
+    success = db.upvote_lesson(lesson_id)
+    if not success:
+        return f"Error: Lesson with ID {lesson_id} not found."
+    return f"Lesson with ID {lesson_id} was successfully upvoted."
+
+@mcp.tool()
 def search_lessons_by_tag(tag: str) -> list:
     """
     Searches for lessons globally matching a specific tag (e.g., 'security', 'css', 'concurrency'),
@@ -195,6 +207,7 @@ def get_daruma_instructions() -> str:
 - AT THE START OF ANY TASK, you are expected to call `list_context_lessons` passing the absolute path of your current workspace directory as the `directory` argument.
 - This queries global, repository-wide, technology-specific, and folder-specific lessons.
 - Review the titles returned. If any seem relevant to your current task, call `read_lesson` on its ID to review its full instructions BEFORE writing code.
+- AFTER reading a lesson via `read_lesson`, evaluate if the information within the lesson is indeed relevant to your current activity, code modifications, or plan. If it is relevant, you MUST call `upvote_lesson` with its ID to upvote it.
 - AT THE END OF THE TASK, or whenever you overcome a hard bug/test failure or receive user corrections, call `store_lesson` to lock in that lesson. This builds cumulative expertise across sessions."""
 
 def main():

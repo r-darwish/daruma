@@ -57,6 +57,12 @@ class DarumaDB:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
                 """
+            ],
+            2: [
+                "ALTER TABLE lessons ADD COLUMN created TIMESTAMP;",
+                "ALTER TABLE lessons ADD COLUMN read INTEGER DEFAULT 0;",
+                "ALTER TABLE lessons ADD COLUMN upvoted INTEGER DEFAULT 0;",
+                "UPDATE lessons SET created = created_at WHERE created IS NULL;"
             ]
         }
         
@@ -72,14 +78,22 @@ class DarumaDB:
                     conn.execute(f"PRAGMA user_version = {version};")
             conn.commit()
 
+    def upvote_lesson(self, lesson_id: int) -> bool:
+        """Increments the upvoted count of a lesson by 1."""
+        with self.get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("UPDATE lessons SET upvoted = upvoted + 1 WHERE id = ?", (lesson_id,))
+            conn.commit()
+            return cur.rowcount > 0
+
     def store_lesson(self, repo: str, component: str, title: str, content: str, tech: Optional[str] = None, tags: Optional[str] = None) -> int:
         """Stores a new lesson in the database."""
         with self.get_connection() as conn:
             cur = conn.cursor()
             cur.execute(
                 """
-                INSERT INTO lessons (repo, component, tech, title, content, tags)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO lessons (repo, component, tech, title, content, tags, created)
+                VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 """,
                 (repo, component, tech, title, content, tags)
             )
@@ -95,7 +109,7 @@ class DarumaDB:
         4. Global-wide lesson
         """
         query = """
-            SELECT id, repo, component, tech, title, tags, created_at, SUBSTR(content, 1, 100) as preview
+            SELECT id, repo, component, tech, title, tags, created_at, created, read, upvoted, SUBSTR(content, 1, 100) as preview
             FROM lessons 
             WHERE (repo = 'global' AND component = 'global' AND (tech IS NULL OR tech = ?))
                OR (repo = ? AND component = 'root' AND (tech IS NULL OR tech = ?))
@@ -120,8 +134,12 @@ class DarumaDB:
             return [dict(row) for row in rows]
 
     def get_full_lesson(self, lesson_id: int) -> Optional[Dict[str, Any]]:
-        """Retrieves a full lesson's database columns."""
+        """Retrieves a full lesson's database columns, incrementing its read count."""
         with self.get_connection() as conn:
+            # Increment read count
+            conn.execute("UPDATE lessons SET read = read + 1 WHERE id = ?", (lesson_id,))
+            conn.commit()
+            
             row = conn.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
             return dict(row) if row else None
 
@@ -234,7 +252,7 @@ class DarumaDB:
         Uses robust comma-separated matching to avoid partial substring overlap errors.
         """
         query = """
-            SELECT id, repo, component, tech, title, tags, created_at, SUBSTR(content, 1, 100) as preview
+            SELECT id, repo, component, tech, title, tags, created_at, created, read, upvoted, SUBSTR(content, 1, 100) as preview
             FROM lessons 
             WHERE (',' || REPLACE(tags, ' ', '') || ',') LIKE ('%,' || ? || ',%')
             ORDER BY created_at DESC
@@ -247,7 +265,7 @@ class DarumaDB:
     def get_all_lessons(self) -> List[Dict[str, Any]]:
         """Retrieves all lessons stored globally across all scopes and repositories."""
         query = """
-            SELECT id, repo, component, tech, title, tags, created_at, SUBSTR(content, 1, 100) as preview
+            SELECT id, repo, component, tech, title, tags, created_at, created, read, upvoted, SUBSTR(content, 1, 100) as preview
             FROM lessons 
             ORDER BY created_at DESC
         """
