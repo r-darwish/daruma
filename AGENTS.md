@@ -48,15 +48,21 @@ Daruma resolves a developer's directory path into a multi-layered, prioritized c
 - To alter columns, create indexes, or add new tables:
   1. Open `src/daruma/db.py`.
   2. Locate the `migrations = {...}` dictionary in `init_db()`.
-  3. Append a new integer key (e.g., `2`) representing the next version.
+  3. Append a new integer key representing the next version (e.g. `3`).
   4. Associate it with a list of SQL statement strings to execute, such as:
      ```python
-     2: [
+     3: [
          "ALTER TABLE lessons ADD COLUMN rating INTEGER DEFAULT 0;",
          "CREATE INDEX IF NOT EXISTS idx_lessons_tech ON lessons(tech);"
      ]
      ```
   5. The runner executes outstanding SQL statements sequentially on boot and updates the user version in place.
+
+> [!WARNING]
+> **SQLite ALTER TABLE Constraint Gotcha**: SQLite's `ALTER TABLE ADD COLUMN` statement does **NOT** support non-constant defaults (such as `CURRENT_TIMESTAMP`). To add datetime tracking fields during migrations:
+> 1. Add the column without a default (e.g., `"ALTER TABLE lessons ADD COLUMN created TIMESTAMP;"`).
+> 2. Backfill existing records in the same migration array (e.g., `"UPDATE lessons SET created = created_at WHERE created IS NULL;"`).
+> 3. Explicitly insert the dynamic default (e.g., `CURRENT_TIMESTAMP`) inside the code's `INSERT` operations.
 
 ### Comma-Delimited Tag Matching
 - Lessons can have multiple tags, stored as a comma-separated string (e.g. `"css, layout, animation"`).

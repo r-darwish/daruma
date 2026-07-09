@@ -23,6 +23,9 @@ def test_basic_crud(temp_db):
     assert lesson["content"] == "Always pass ctx to outgoing requests."
     assert lesson["tech"] == "python"
     assert lesson["tags"] == "timeout,context"
+    assert lesson["created"] is not None
+    assert lesson["read"] == 1
+    assert lesson["upvoted"] == 0
     
     # 3. Update
     success = db.update_lesson(
@@ -43,6 +46,29 @@ def test_basic_crud(temp_db):
     delete_success = db.delete_lesson(lesson_id)
     assert delete_success is True
     assert db.get_full_lesson(lesson_id) is None
+
+
+def test_upvote_and_read_telemetry(temp_db):
+    """Verifies read counts increment upon retrieval, and upvotes increment on action."""
+    db = temp_db
+    lesson_id = db.store_lesson(
+        repo="org/repo", component="api", title="T1", content="Body"
+    )
+    
+    # Initial state
+    lesson = db.get_full_lesson(lesson_id)
+    assert lesson["read"] == 1
+    assert lesson["upvoted"] == 0
+    
+    # Secondary read
+    lesson = db.get_full_lesson(lesson_id)
+    assert lesson["read"] == 2
+    
+    # Upvotes
+    assert db.upvote_lesson(lesson_id) is True
+    lesson = db.get_full_lesson(lesson_id)
+    assert lesson["read"] == 3  # another retrieval
+    assert lesson["upvoted"] == 1
 
 
 # Parameterized test matrix to assert hierarchical filtering and ordering
@@ -197,19 +223,19 @@ def test_schema_migration_idempotence(temp_db):
     """
     db = temp_db
     
-    # Check that user_version is currently 1 (since temp_db initializes itself once)
+    # Check that user_version is currently 2 (since temp_db initializes itself once)
     with db.get_connection() as conn:
         version = conn.execute("PRAGMA user_version;").fetchone()[0]
-        assert version == 1
+        assert version == 2
         
     # Re-trigger init_db multiple times on the same instance
     db.init_db()
     db.init_db()
     
-    # Assert things are completely fine, and user_version is still 1
+    # Assert things are completely fine, and user_version is still 2
     with db.get_connection() as conn:
         version = conn.execute("PRAGMA user_version;").fetchone()[0]
-        assert version == 1
+        assert version == 2
 
 
 def test_get_all_lessons(temp_db):

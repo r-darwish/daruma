@@ -62,6 +62,7 @@ To make AI coding assistants (like Gemini, Claude, or Cursor) proactively search
 ## Project Daruma Initiative
 
 - **Session Start**: At the start of every session, before editing or writing any code, you MUST proactively query the Daruma MCP server using the `list_context_lessons` tool to check for existing contextual rules, architectural patterns, or historical gotchas relevant to the current workspace context.
+- **Upvote Relevant Lessons**: After reading a lesson via the `read_lesson` tool, you must evaluate if the information within that lesson is indeed relevant/useful to your current activity, plan, or codebase modifications. If it is relevant, you MUST call the `upvote_lesson` tool to increment its upvoted counter.
 - **Session End (CRITICAL EXECUTION FLOW)**: Before you conclude your final response on any task, milestone, or request (i.e., before writing your final summary or stopping tool calls), you MUST evaluate your edits. If you solved a challenging bug, refactored duplicated code (e.g. following DRY principles), or learned an engineering lesson, you MUST call the `store_lesson` tool to save it *before* outputting your final text response. Do NOT end your turn or present your final summary to the user until these lessons are successfully committed to the database.
 ```
 
@@ -70,6 +71,7 @@ To make AI coding assistants (like Gemini, Claude, or Cursor) proactively search
 - `store_lesson`: Saves a new lesson learned.
 - `list_context_lessons`: Pulls prioritized index of applicable lessons.
 - `read_lesson`: Fetches a single full lesson.
+- `upvote_lesson`: Upvotes a specific lesson by its unique ID.
 - `search_lessons_by_tag`: Searches for lessons globally matching a specific tag (e.g. `css`, `concurrency`), crossing project boundaries.
 - `get_recent_merged_changes`: Retrieves authored merges (from Git or Jujutsu) to extract patterns from.
 

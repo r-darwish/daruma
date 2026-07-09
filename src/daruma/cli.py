@@ -159,7 +159,7 @@ def list_lessons(dir, tag, show_all):
         scope = format_scope(l)
         tech_tag = f" [{l['tech']}]" if l["tech"] else ""
         tags_str = f" ({l['tags']})" if l["tags"] else ""
-        click.echo(f"ID {l['id']:>3} | Scope: {scope:<25} | Title: {l['title']}{tech_tag}{tags_str}")
+        click.echo(f"ID {l['id']:>3} | Scope: {scope:<25} | Title: {l['title']}{tech_tag}{tags_str} (👀 {l['read']} 👍 {l['upvoted']})")
     click.echo("")
 
 
@@ -184,7 +184,9 @@ def view(lesson_id):
         f"component: {lesson['component']}\n"
         f"tech: {lesson['tech'] or 'none'}\n"
         f"tags: {lesson['tags'] or 'none'}\n"
-        f"created: {lesson['created_at']}\n"
+        f"created: {lesson['created'] or lesson['created_at']}\n"
+        f"read_count: {lesson['read']}\n"
+        f"upvotes: {lesson['upvoted']}\n"
         f"---\n\n"
         f"# {lesson['title']}\n\n"
         f"> **Lesson Metadata**\n"
@@ -194,7 +196,9 @@ def view(lesson_id):
         f"> - **Component**: `{lesson['component']}`\n"
         f"> - **Tech**: `{lesson['tech'] or 'none'}`\n"
         f"> - **Tags**: `{lesson['tags'] or 'none'}`\n"
-        f"> - **Created**: {lesson['created_at']}\n\n"
+        f"> - **Created**: {lesson['created'] or lesson['created_at']}\n"
+        f"> - **Times Read**: `{lesson['read']}`\n"
+        f"> - **AI Upvotes**: `{lesson['upvoted']}`\n\n"
         f"{lesson['content']}\n"
     )
     
