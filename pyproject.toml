@@ -1,0 +1,22 @@
+[project]
+name = "daruma"
+version = "0.1.0"
+description = "Local context-aware developer memory MCP server and CLI"
+readme = "README.md"
+authors = [
+    { name = "Roey Darwish Dror", email = "roey.ghost@gmail.com" }
+]
+requires-python = ">=3.10"
+dependencies = [
+    "click>=8.4.2",
+    "mcp>=1.28.1",
+    "pytest>=9.1.1",
+]
+
+[project.scripts]
+daruma-cli = "daruma.cli:cli"
+daruma-server = "daruma.server:main"
+
+[build-system]
+requires = ["uv_build>=0.11.12,<0.12.0"]
+build-backend = "uv_build"
