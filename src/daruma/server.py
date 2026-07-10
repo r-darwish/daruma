@@ -192,7 +192,7 @@ def get_daruma_instructions() -> str:
     """
     return """DARUMA SYSTEM INSTRUCTIONS:
 - You are connected to Daruma, a contextual lessons-learned database.
-- AT THE START OF ANY TASK, you are expected to call `list_context_lessons` on your workspace directory.
+- AT THE START OF ANY TASK, you are expected to call `list_context_lessons` passing the absolute path of your current workspace directory as the `directory` argument.
 - This queries global, repository-wide, technology-specific, and folder-specific lessons.
 - Review the titles returned. If any seem relevant to your current task, call `read_lesson` on its ID to review its full instructions BEFORE writing code.
 - AT THE END OF THE TASK, or whenever you overcome a hard bug/test failure or receive user corrections, call `store_lesson` to lock in that lesson. This builds cumulative expertise across sessions."""
